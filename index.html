@@ -1,0 +1,991 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ink Agenda</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,300&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  :root {
+    --bg:#0e0e0f;--bg2:#161618;--bg3:#1e1e21;--bg4:#26262a;
+    --border:rgba(255,255,255,0.07);--border2:rgba(255,255,255,0.12);
+    --text:#f0f0f0;--text2:#909090;--text3:#555;
+    --accent:#c8ff57;--accent2:#9dcc2f;--accent-dim:rgba(200,255,87,0.12);--accent-dim2:rgba(200,255,87,0.05);
+    --purple:#a78bfa;--purple-dim:rgba(167,139,250,0.15);
+    --teal:#2dd4bf;--teal-dim:rgba(45,212,191,0.15);
+    --coral:#fb7185;--coral-dim:rgba(251,113,133,0.15);
+    --amber:#fbbf24;--amber-dim:rgba(251,191,36,0.15);
+    --blue:#60a5fa;--blue-dim:rgba(96,165,250,0.15);
+    --radius:10px;--radius-lg:14px;--sidebar-w:220px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%;background:var(--bg);color:var(--text);font-family:'DM Sans',sans-serif;font-size:14px;overflow:hidden}
+
+  /* SETUP SCREEN */
+  .setup-screen{position:fixed;inset:0;background:var(--bg);z-index:200;display:flex;align-items:center;justify-content:center}
+  .setup-card{background:var(--bg2);border:1px solid var(--border2);border-radius:var(--radius-lg);padding:36px 40px;width:100%;max-width:460px}
+  .setup-card h1{font-family:'Syne',sans-serif;font-size:28px;font-weight:800;color:var(--accent);margin-bottom:4px}
+  .setup-card p{color:var(--text2);font-size:13px;margin-bottom:28px;line-height:1.5}
+  .setup-steps{display:flex;flex-direction:column;gap:12px;margin-bottom:24px}
+  .setup-step{background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius);padding:14px 16px}
+  .setup-step-num{font-family:'Syne',sans-serif;font-size:10px;font-weight:700;color:var(--accent);letter-spacing:0.1em;text-transform:uppercase;margin-bottom:6px}
+  .setup-step p{font-size:12px;color:var(--text2);line-height:1.5}
+  .setup-step code{background:var(--bg4);padding:2px 6px;border-radius:4px;font-size:11px;color:var(--text);font-family:monospace}
+  .setup-inputs{display:flex;flex-direction:column;gap:10px;margin-bottom:20px}
+  .setup-input{background:var(--bg3);border:1px solid var(--border2);border-radius:var(--radius);color:var(--text);font-family:'DM Sans',sans-serif;font-size:13px;padding:10px 14px;outline:none;width:100%;transition:border-color 0.15s}
+  .setup-input:focus{border-color:var(--accent)}
+  .setup-input::placeholder{color:var(--text3)}
+  .btn-connect{width:100%;padding:12px;border-radius:var(--radius);background:var(--accent);color:#1a1a1a;font-family:'Syne',sans-serif;font-size:14px;font-weight:800;border:none;cursor:pointer;transition:all 0.15s}
+  .btn-connect:hover{background:var(--accent2)}
+  .setup-error{font-size:12px;color:var(--coral);margin-top:8px;display:none}
+
+  /* SHELL */
+  .shell{display:flex;height:100vh}
+  .sidebar{width:var(--sidebar-w);background:var(--bg2);border-right:1px solid var(--border);display:flex;flex-direction:column;flex-shrink:0}
+  .main{flex:1;display:flex;flex-direction:column;overflow:hidden}
+
+  /* SIDEBAR */
+  .sb-logo{padding:20px 18px 16px;border-bottom:1px solid var(--border)}
+  .sb-logo h1{font-family:'Syne',sans-serif;font-size:18px;font-weight:800;letter-spacing:-0.02em;color:var(--accent)}
+  .sb-logo h1 span{color:var(--text2);font-weight:400}
+  .sb-artist{display:flex;align-items:center;gap:10px;margin-top:14px}
+  .sb-avatar{width:36px;height:36px;border-radius:50%;background:var(--accent-dim);border:1.5px solid var(--accent);display:flex;align-items:center;justify-content:center;font-family:'Syne',sans-serif;font-weight:700;font-size:13px;color:var(--accent);flex-shrink:0}
+  .sb-artist-info p{font-size:13px;font-weight:500;color:var(--text)}
+  .sb-artist-info span{font-size:11px;color:var(--text2)}
+  .sb-nav{padding:12px 10px;flex:1}
+  .sb-section{font-size:10px;font-weight:600;letter-spacing:0.1em;color:var(--text3);padding:8px 8px 4px;text-transform:uppercase}
+  .nav-item{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:var(--radius);cursor:pointer;font-size:13px;color:var(--text2);margin-bottom:1px;transition:all 0.15s;border:1px solid transparent}
+  .nav-item:hover{background:var(--bg3);color:var(--text)}
+  .nav-item.active{background:var(--accent-dim);color:var(--accent);border-color:rgba(200,255,87,0.2);font-weight:500}
+  .nav-icon{font-size:15px;width:18px;text-align:center}
+  .sb-footer{padding:14px 10px;border-top:1px solid var(--border)}
+  .btn-new{width:100%;padding:10px;border-radius:var(--radius);background:var(--accent);color:#1a1a1a;font-family:'Syne',sans-serif;font-size:13px;font-weight:700;border:none;cursor:pointer;transition:all 0.15s}
+  .btn-new:hover{background:var(--accent2);transform:translateY(-1px)}
+
+  /* CONNECTION BADGE */
+  .conn-badge{display:flex;align-items:center;gap:6px;padding:6px 10px;margin:8px 10px 0;border-radius:var(--radius);font-size:11px;font-weight:500}
+  .conn-badge.online{background:rgba(45,212,191,0.1);color:var(--teal)}
+  .conn-badge.offline{background:var(--coral-dim);color:var(--coral)}
+  .conn-dot{width:6px;height:6px;border-radius:50%;background:currentColor}
+
+  /* TOPBAR */
+  .topbar{padding:14px 24px;background:var(--bg2);border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;flex-shrink:0}
+  .topbar-left h2{font-family:'Syne',sans-serif;font-size:16px;font-weight:700;color:var(--text)}
+  .topbar-left p{font-size:12px;color:var(--text2);margin-top:1px}
+  .topbar-right{display:flex;gap:8px;align-items:center}
+  .tab-btn{padding:6px 14px;border-radius:var(--radius);font-size:12px;font-weight:500;cursor:pointer;border:1px solid var(--border2);color:var(--text2);background:transparent;transition:all 0.15s;font-family:'DM Sans',sans-serif}
+  .tab-btn:hover{background:var(--bg3);color:var(--text)}
+  .tab-btn.active{background:var(--accent-dim);color:var(--accent);border-color:rgba(200,255,87,0.25)}
+  .week-nav{display:flex;align-items:center;gap:6px}
+  .nav-arrow{width:28px;height:28px;border-radius:8px;border:1px solid var(--border2);background:transparent;color:var(--text2);cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:14px;transition:all 0.15s}
+  .nav-arrow:hover{background:var(--bg3);color:var(--text)}
+
+  /* CONTENT */
+  .content-area{flex:1;overflow:hidden;display:flex}
+  .calendar-wrap{flex:1;overflow-y:auto;padding:0}
+  .calendar-wrap::-webkit-scrollbar{width:4px}
+  .calendar-wrap::-webkit-scrollbar-thumb{background:var(--bg4);border-radius:4px}
+
+  /* WEEK */
+  .week-grid{min-width:100%}
+  .week-header-row{display:grid;grid-template-columns:60px repeat(5,1fr);position:sticky;top:0;background:var(--bg2);z-index:10;border-bottom:1px solid var(--border)}
+  .wh-day{padding:12px 8px;text-align:center}
+  .wh-day-name{font-size:11px;color:var(--text2);text-transform:uppercase;letter-spacing:0.05em;font-weight:500}
+  .wh-day-num{font-family:'Syne',sans-serif;font-size:20px;font-weight:700;color:var(--text)}
+  .wh-day-num.today{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;background:var(--accent);color:#1a1a1a;border-radius:50%;font-size:17px}
+  .time-row{display:grid;grid-template-columns:60px repeat(5,1fr);border-bottom:1px solid var(--border);min-height:72px}
+  .time-slot{padding:8px 6px 0;text-align:right}
+  .time-slot span{font-size:10px;color:var(--text3);font-weight:500}
+  .time-cell{border-left:1px solid var(--border);padding:4px;cursor:pointer;transition:background 0.1s}
+  .time-cell:hover{background:var(--accent-dim2)}
+  .appt{border-radius:7px;padding:6px 8px;margin:0 1px;cursor:pointer;transition:all 0.15s;border:1px solid transparent}
+  .appt:hover{transform:translateY(-1px);filter:brightness(1.1)}
+  .appt-name{font-size:12px;font-weight:500;line-height:1.2}
+  .appt-detail{font-size:10px;opacity:0.75;margin-top:2px}
+  .appt.purple{background:var(--purple-dim);border-color:rgba(167,139,250,0.3);color:var(--purple)}
+  .appt.teal{background:var(--teal-dim);border-color:rgba(45,212,191,0.3);color:var(--teal)}
+  .appt.coral{background:var(--coral-dim);border-color:rgba(251,113,133,0.3);color:var(--coral)}
+  .appt.amber{background:var(--amber-dim);border-color:rgba(251,191,36,0.3);color:var(--amber)}
+  .appt.blue{background:var(--blue-dim);border-color:rgba(96,165,250,0.3);color:var(--blue)}
+  .appt.accent{background:var(--accent-dim);border-color:rgba(200,255,87,0.3);color:var(--accent)}
+  .appt.reminder-sent::after{content:'📱';font-size:9px;margin-left:4px;opacity:0.7}
+
+  /* RIGHT PANEL */
+  .right-panel{width:230px;border-left:1px solid var(--border);overflow-y:auto;padding:16px 14px;display:flex;flex-direction:column;gap:14px;flex-shrink:0;background:var(--bg2)}
+  .right-panel::-webkit-scrollbar{width:3px}
+  .panel-block-title{font-size:10px;font-weight:600;letter-spacing:0.1em;text-transform:uppercase;color:var(--text3);margin-bottom:10px}
+  .stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .stat-card{background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius);padding:10px}
+  .stat-card-label{font-size:10px;color:var(--text2);margin-bottom:4px}
+  .stat-card-value{font-family:'Syne',sans-serif;font-size:17px;font-weight:700;color:var(--text)}
+  .stat-card-value.green{color:var(--accent)}
+  .next-list{display:flex;flex-direction:column;gap:8px}
+  .next-card{background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius);padding:10px;display:flex;gap:8px;cursor:pointer;transition:border-color 0.15s}
+  .next-card:hover{border-color:var(--border2)}
+  .next-dot{width:8px;height:8px;border-radius:50%;margin-top:4px;flex-shrink:0}
+  .next-card-info p{font-size:12px;font-weight:500;color:var(--text);line-height:1.3}
+  .next-card-info span{font-size:11px;color:var(--text2)}
+  .status-badge{display:inline-block;font-size:9px;font-weight:600;letter-spacing:0.04em;padding:2px 6px;border-radius:4px;margin-top:4px;text-transform:uppercase}
+  .badge-confirmed{background:var(--teal-dim);color:var(--teal)}
+  .badge-pending{background:var(--amber-dim);color:var(--amber)}
+  .badge-done{background:var(--accent-dim);color:var(--accent)}
+  .badge-cancelled{background:var(--coral-dim);color:var(--coral)}
+  .mc-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+  .mc-month-title{font-family:'Syne',sans-serif;font-size:13px;font-weight:700;color:var(--text)}
+  .mc-nav-btn{background:none;border:none;cursor:pointer;color:var(--text2);font-size:15px;padding:0 4px;transition:color 0.15s}
+  .mc-nav-btn:hover{color:var(--text)}
+  .mc-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:2px}
+  .mc-wday{font-size:9px;color:var(--text3);text-align:center;padding:2px 0;font-weight:600}
+  .mc-day{font-size:11px;text-align:center;padding:4px 2px;border-radius:5px;cursor:pointer;color:var(--text2);transition:all 0.1s}
+  .mc-day:hover{background:var(--bg4);color:var(--text)}
+  .mc-day.has{color:var(--text);font-weight:500}
+  .mc-day.has::after{content:'';display:block;width:3px;height:3px;background:var(--accent);border-radius:50%;margin:1px auto 0}
+  .mc-day.today-mc{background:var(--accent);color:#1a1a1a;font-weight:700}
+  .mc-day.today-mc::after{display:none}
+  .mc-day.other{color:var(--text3)}
+
+  /* LOADING */
+  .loading-overlay{position:absolute;inset:0;background:rgba(14,14,15,0.7);display:flex;align-items:center;justify-content:center;z-index:50;border-radius:var(--radius)}
+  .spinner{width:20px;height:20px;border:2px solid var(--border2);border-top-color:var(--accent);border-radius:50%;animation:spin 0.6s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+
+  /* TOAST */
+  .toast{position:fixed;bottom:24px;right:24px;background:var(--bg3);border:1px solid var(--border2);border-radius:var(--radius);padding:12px 18px;font-size:13px;color:var(--text);z-index:300;transform:translateY(20px);opacity:0;transition:all 0.25s;pointer-events:none;display:flex;align-items:center;gap:10px}
+  .toast.show{transform:none;opacity:1}
+  .toast.success{border-color:rgba(45,212,191,0.4)}
+  .toast.error{border-color:rgba(251,113,133,0.4)}
+
+  /* MODAL */
+  .modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,0.65);z-index:100;display:flex;align-items:center;justify-content:center;padding:20px;opacity:0;pointer-events:none;transition:opacity 0.2s}
+  .modal-overlay.open{opacity:1;pointer-events:all}
+  .modal{background:var(--bg2);border:1px solid var(--border2);border-radius:var(--radius-lg);width:100%;max-width:480px;max-height:85vh;overflow-y:auto}
+  .modal::-webkit-scrollbar{width:4px}
+  .modal-header{padding:20px 24px 16px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center}
+  .modal-title{font-family:'Syne',sans-serif;font-size:17px;font-weight:700;color:var(--text)}
+  .modal-close{background:none;border:none;color:var(--text2);cursor:pointer;font-size:20px;line-height:1;transition:color 0.15s}
+  .modal-close:hover{color:var(--text)}
+  .modal-body{padding:20px 24px;display:flex;flex-direction:column;gap:16px}
+  .form-group{display:flex;flex-direction:column;gap:6px}
+  .form-group label{font-size:12px;font-weight:500;color:var(--text2)}
+  .form-group input,.form-group select,.form-group textarea{background:var(--bg3);border:1px solid var(--border2);border-radius:var(--radius);color:var(--text);font-family:'DM Sans',sans-serif;font-size:13px;padding:9px 12px;outline:none;transition:border-color 0.15s;width:100%}
+  .form-group input:focus,.form-group select:focus,.form-group textarea:focus{border-color:var(--accent)}
+  .form-group select option{background:var(--bg3)}
+  .form-group textarea{resize:vertical;min-height:70px}
+  .form-row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .color-picker{display:flex;gap:8px;flex-wrap:wrap}
+  .color-opt{width:24px;height:24px;border-radius:50%;cursor:pointer;border:2px solid transparent;transition:all 0.15s}
+  .color-opt.selected{border-color:var(--text);transform:scale(1.15)}
+  .modal-footer{padding:16px 24px;border-top:1px solid var(--border);display:flex;gap:10px;justify-content:flex-end}
+  .btn-cancel{padding:9px 18px;border-radius:var(--radius);border:1px solid var(--border2);background:transparent;color:var(--text2);font-family:'DM Sans',sans-serif;font-size:13px;cursor:pointer;transition:all 0.15s}
+  .btn-cancel:hover{background:var(--bg3);color:var(--text)}
+  .btn-save{padding:9px 20px;border-radius:var(--radius);border:none;background:var(--accent);color:#1a1a1a;font-family:'Syne',sans-serif;font-size:13px;font-weight:700;cursor:pointer;transition:all 0.15s}
+  .btn-save:hover{background:var(--accent2)}
+  .btn-danger{padding:9px 18px;border-radius:var(--radius);border:1px solid rgba(251,113,133,0.3);background:var(--coral-dim);color:var(--coral);font-family:'DM Sans',sans-serif;font-size:13px;cursor:pointer;transition:all 0.15s;margin-right:auto}
+  .btn-danger:hover{background:rgba(251,113,133,0.25)}
+
+  /* DETAIL */
+  .detail-color-bar{height:4px;border-radius:0}
+  .detail-section{display:flex;flex-direction:column;gap:10px}
+  .detail-row{display:flex;justify-content:space-between;align-items:flex-start;padding:6px 0;border-bottom:1px solid var(--border)}
+  .detail-row:last-child{border-bottom:none}
+  .detail-key{font-size:12px;color:var(--text2)}
+  .detail-val{font-size:13px;font-weight:500;color:var(--text);text-align:right;max-width:220px}
+
+  /* CLIENTS */
+  .clients-wrap{flex:1;overflow-y:auto;padding:24px}
+  .clients-wrap::-webkit-scrollbar{width:4px}
+  .clients-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}
+  .client-card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius-lg);padding:16px;cursor:pointer;transition:all 0.15s}
+  .client-card:hover{border-color:var(--border2);background:var(--bg3)}
+  .client-card-avatar{width:42px;height:42px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-family:'Syne',sans-serif;font-weight:700;font-size:15px;margin-bottom:10px}
+  .client-card-name{font-family:'Syne',sans-serif;font-size:14px;font-weight:700;color:var(--text)}
+  .client-card-info{font-size:12px;color:var(--text2);margin-top:3px}
+  .client-card-tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:10px}
+  .tag{font-size:10px;padding:2px 8px;border-radius:4px;font-weight:500;background:var(--bg4);color:var(--text2)}
+  .search-input{background:var(--bg3);border:1px solid var(--border2);border-radius:var(--radius);color:var(--text);font-family:'DM Sans',sans-serif;font-size:13px;padding:8px 14px;outline:none;width:220px;transition:border-color 0.15s}
+  .search-input:focus{border-color:var(--accent)}
+
+  /* FINANCE */
+  .finance-wrap{flex:1;overflow-y:auto;padding:24px}
+  .finance-wrap::-webkit-scrollbar{width:4px}
+  .finance-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:24px}
+  .fin-stat{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius-lg);padding:16px}
+  .fin-stat-label{font-size:11px;color:var(--text2);margin-bottom:8px;font-weight:500}
+  .fin-stat-value{font-family:'Syne',sans-serif;font-size:22px;font-weight:800;color:var(--text)}
+  .fin-stat-value.g{color:var(--accent)}
+  .fin-table{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius-lg);overflow:hidden}
+  .fin-table-header{display:grid;grid-template-columns:1fr 130px 110px 100px 110px;padding:10px 16px;border-bottom:1px solid var(--border);background:var(--bg3)}
+  .fin-table-header span{font-size:11px;color:var(--text2);font-weight:600;letter-spacing:0.04em;text-transform:uppercase}
+  .fin-row{display:grid;grid-template-columns:1fr 130px 110px 100px 110px;padding:12px 16px;border-bottom:1px solid var(--border);align-items:center;transition:background 0.1s}
+  .fin-row:last-child{border-bottom:none}
+  .fin-row:hover{background:var(--bg3)}
+  .fin-row-name{font-size:13px;font-weight:500;color:var(--text)}
+  .fin-row-sub{font-size:11px;color:var(--text2)}
+  .fin-row-val{font-family:'Syne',sans-serif;font-size:14px;font-weight:700}
+  .fin-row-val.paid{color:var(--accent)}
+  .fin-row-val.pending-c{color:var(--amber)}
+
+  /* HISTORY */
+  .history-wrap{flex:1;overflow-y:auto;padding:24px}
+  .history-list{display:flex;flex-direction:column;gap:8px}
+  .history-item{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius-lg);padding:14px 16px;display:flex;gap:14px;align-items:center;cursor:pointer;transition:all 0.15s}
+  .history-item:hover{border-color:var(--border2)}
+  .history-color{width:3px;height:40px;border-radius:2px;flex-shrink:0}
+  .history-info{flex:1}
+  .history-info p{font-size:13px;font-weight:500;color:var(--text)}
+  .history-info span{font-size:12px;color:var(--text2)}
+  .history-val{font-family:'Syne',sans-serif;font-size:15px;font-weight:700;color:var(--accent)}
+
+  /* SETTINGS */
+  .settings-wrap{flex:1;overflow-y:auto;padding:24px}
+  .settings-section{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius-lg);padding:20px;margin-bottom:16px;max-width:520px}
+  .settings-section-title{font-family:'Syne',sans-serif;font-size:14px;font-weight:700;color:var(--text);margin-bottom:16px;padding-bottom:12px;border-bottom:1px solid var(--border)}
+  .settings-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .whatsapp-test{display:flex;gap:8px;margin-top:8px}
+  .btn-test{padding:8px 14px;border-radius:var(--radius);border:1px solid var(--border2);background:var(--bg3);color:var(--text2);font-family:'DM Sans',sans-serif;font-size:12px;cursor:pointer;transition:all 0.15s;white-space:nowrap}
+  .btn-test:hover{background:var(--bg4);color:var(--text)}
+
+  @keyframes fadeIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+  .view-panel{animation:fadeIn 0.2s ease}
+</style>
+</head>
+<body>
+
+<!-- SETUP SCREEN -->
+<div class="setup-screen" id="setup-screen">
+  <div class="setup-card">
+    <h1>inkagenda</h1>
+    <p>Conecte ao Supabase para salvar seus dados na nuvem. Configure uma vez e pronto!</p>
+    <div class="setup-steps">
+      <div class="setup-step">
+        <div class="setup-step-num">Passo 1</div>
+        <p>Acesse <code>supabase.com</code>, crie um projeto gratuito e rode o arquivo <code>schema.sql</code> no SQL Editor.</p>
+      </div>
+      <div class="setup-step">
+        <div class="setup-step-num">Passo 2</div>
+        <p>No Supabase, vá em <code>Settings → API</code> e copie a <strong>Project URL</strong> e a <strong>anon key</strong>.</p>
+      </div>
+    </div>
+    <div class="setup-inputs">
+      <input class="setup-input" id="sb-url" type="text" placeholder="Project URL (https://xxxx.supabase.co)" />
+      <input class="setup-input" id="sb-key" type="text" placeholder="anon key (eyJhbGci...)" />
+    </div>
+    <button class="btn-connect" onclick="connectSupabase()">Conectar ao Supabase →</button>
+    <div class="setup-error" id="setup-error"></div>
+    <div style="margin-top:16px;text-align:center">
+      <button onclick="useDemoMode()" style="background:none;border:none;color:var(--text3);font-size:12px;cursor:pointer;font-family:'DM Sans',sans-serif;text-decoration:underline">Usar modo demo (dados locais)</button>
+    </div>
+  </div>
+</div>
+
+<!-- APP -->
+<div class="shell" id="app-shell" style="display:none">
+  <aside class="sidebar">
+    <div class="sb-logo">
+      <h1>ink<span>agenda</span></h1>
+      <div class="sb-artist">
+        <div class="sb-avatar" id="avatar-initials">RB</div>
+        <div class="sb-artist-info">
+          <p id="artist-name-display">Tatuador</p>
+          <span id="studio-display"></span>
+        </div>
+      </div>
+    </div>
+    <div class="conn-badge" id="conn-badge">
+      <div class="conn-dot"></div>
+      <span id="conn-label">Conectando…</span>
+    </div>
+    <nav class="sb-nav">
+      <div class="sb-section">Principal</div>
+      <div class="nav-item active" onclick="switchView('agenda',this)"><span class="nav-icon">📅</span> Agenda</div>
+      <div class="nav-item" onclick="switchView('clients',this)"><span class="nav-icon">👤</span> Clientes</div>
+      <div class="nav-item" onclick="switchView('history',this)"><span class="nav-icon">🕐</span> Histórico</div>
+      <div class="sb-section" style="margin-top:10px">Gestão</div>
+      <div class="nav-item" onclick="switchView('finance',this)"><span class="nav-icon">💰</span> Financeiro</div>
+      <div class="nav-item" onclick="switchView('settings',this)"><span class="nav-icon">⚙️</span> Configurações</div>
+    </nav>
+    <div class="sb-footer">
+      <button class="btn-new" onclick="openNewModal()">+ Novo agendamento</button>
+    </div>
+  </aside>
+
+  <div class="main">
+    <!-- AGENDA -->
+    <div id="view-agenda" class="view-panel" style="display:flex;flex-direction:column;flex:1;overflow:hidden">
+      <div class="topbar">
+        <div class="topbar-left">
+          <h2 id="week-label">Carregando…</h2>
+          <p id="week-sub"></p>
+        </div>
+        <div class="topbar-right">
+          <div class="week-nav">
+            <button class="nav-arrow" onclick="changeWeek(-1)">‹</button>
+            <button class="nav-arrow" onclick="changeWeek(0)">Hoje</button>
+            <button class="nav-arrow" onclick="changeWeek(1)">›</button>
+          </div>
+          <button class="tab-btn active">Semana</button>
+        </div>
+      </div>
+      <div class="content-area">
+        <div class="calendar-wrap">
+          <div class="week-grid">
+            <div class="week-header-row" id="week-header"></div>
+            <div id="time-rows"></div>
+          </div>
+        </div>
+        <div class="right-panel">
+          <div class="panel-block">
+            <div class="panel-block-title">Esta semana</div>
+            <div class="stat-grid">
+              <div class="stat-card"><div class="stat-card-label">Sessões</div><div class="stat-card-value" id="stat-sessions">—</div></div>
+              <div class="stat-card"><div class="stat-card-label">Horas</div><div class="stat-card-value" id="stat-hours">—</div></div>
+              <div class="stat-card"><div class="stat-card-label">Faturado</div><div class="stat-card-value green" id="stat-revenue">—</div></div>
+              <div class="stat-card"><div class="stat-card-label">Pendente</div><div class="stat-card-value" id="stat-pending">—</div></div>
+            </div>
+          </div>
+          <div class="panel-block">
+            <div class="panel-block-title">Próximos</div>
+            <div class="next-list" id="next-list"></div>
+          </div>
+          <div class="panel-block">
+            <div class="mc-header">
+              <span class="mc-month-title" id="mc-month-title"></span>
+              <div style="display:flex;gap:4px">
+                <button class="mc-nav-btn" onclick="changeMiniMonth(-1)">‹</button>
+                <button class="mc-nav-btn" onclick="changeMiniMonth(1)">›</button>
+              </div>
+            </div>
+            <div class="mc-grid" id="mc-grid"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- CLIENTS -->
+    <div id="view-clients" class="view-panel" style="display:none;flex:1;overflow:hidden">
+      <div class="topbar">
+        <div class="topbar-left"><h2>Clientes</h2><p id="clients-count"></p></div>
+        <div class="topbar-right">
+          <input class="search-input" type="text" placeholder="Buscar cliente…" oninput="filterClients(this.value)" />
+          <button class="tab-btn active" onclick="openClientModal()">+ Novo cliente</button>
+        </div>
+      </div>
+      <div class="clients-wrap"><div class="clients-grid" id="clients-grid"></div></div>
+    </div>
+
+    <!-- HISTORY -->
+    <div id="view-history" class="view-panel" style="display:none;flex:1;overflow:hidden">
+      <div class="topbar">
+        <div class="topbar-left"><h2>Histórico</h2><p>Sessões concluídas</p></div>
+      </div>
+      <div class="history-wrap"><div class="history-list" id="history-list"></div></div>
+    </div>
+
+    <!-- FINANCE -->
+    <div id="view-finance" class="view-panel" style="display:none;flex:1;overflow:hidden">
+      <div class="topbar">
+        <div class="topbar-left"><h2>Financeiro</h2><p>Visão geral</p></div>
+      </div>
+      <div class="finance-wrap">
+        <div class="finance-stats" id="finance-stats"></div>
+        <div class="fin-table">
+          <div class="fin-table-header">
+            <span>Cliente</span><span>Estilo</span><span>Data</span><span>Valor</span><span>Status</span>
+          </div>
+          <div id="finance-rows"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SETTINGS -->
+    <div id="view-settings" class="view-panel" style="display:none;flex:1;overflow:hidden">
+      <div class="topbar">
+        <div class="topbar-left"><h2>Configurações</h2><p>Perfil e integrações</p></div>
+      </div>
+      <div class="settings-wrap">
+        <div class="settings-section">
+          <div class="settings-section-title">👤 Dados do tatuador</div>
+          <div class="settings-grid">
+            <div class="form-group"><label>Nome</label><input id="cfg-name" type="text" /></div>
+            <div class="form-group"><label>Estúdio</label><input id="cfg-studio" type="text" /></div>
+            <div class="form-group"><label>WhatsApp</label><input id="cfg-phone" type="text" /></div>
+            <div class="form-group"><label>Valor hora (R$)</label><input id="cfg-rate" type="number" /></div>
+            <div class="form-group"><label>Início do expediente</label><input id="cfg-start" type="time" /></div>
+            <div class="form-group"><label>Fim do expediente</label><input id="cfg-end" type="time" /></div>
+          </div>
+          <button class="btn-save" style="margin-top:16px;width:fit-content" onclick="saveSettings()">Salvar perfil</button>
+        </div>
+        <div class="settings-section">
+          <div class="settings-section-title">📱 Evolution API — Lembretes WhatsApp</div>
+          <div style="font-size:12px;color:var(--text2);margin-bottom:14px;line-height:1.6">
+            Preencha os dados da sua instância Evolution API para enviar lembretes automáticos 24h antes de cada sessão.<br>
+            <span style="color:var(--accent)">📱</span> Agendamentos com lembrete enviado aparecem com o ícone 📱 na agenda.
+          </div>
+          <div class="form-group" style="margin-bottom:10px"><label>URL da Evolution API</label><input id="cfg-evo-url" type="text" placeholder="https://seu-servidor:8080" /></div>
+          <div class="settings-grid">
+            <div class="form-group"><label>API Key</label><input id="cfg-evo-key" type="password" placeholder="sua-chave-aqui" /></div>
+            <div class="form-group"><label>Nome da instância</label><input id="cfg-evo-instance" type="text" placeholder="ink-agenda" /></div>
+          </div>
+          <div class="whatsapp-test">
+            <input id="cfg-test-number" type="text" placeholder="Número para teste: 5511999990000" style="flex:1;background:var(--bg3);border:1px solid var(--border2);border-radius:var(--radius);color:var(--text);font-family:'DM Sans',sans-serif;font-size:13px;padding:8px 12px;outline:none" />
+            <button class="btn-test" onclick="testWhatsApp()">📱 Testar envio</button>
+          </div>
+          <button class="btn-save" style="margin-top:14px;width:fit-content" onclick="saveSettings()">Salvar configurações</button>
+        </div>
+        <div class="settings-section">
+          <div class="settings-section-title">🔌 Conexão Supabase</div>
+          <div style="font-size:12px;color:var(--text2);margin-bottom:14px">
+            <span id="conn-info"></span>
+          </div>
+          <button class="btn-cancel" onclick="disconnectSupabase()">Trocar projeto Supabase</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MODALS -->
+<div class="modal-overlay" id="appt-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title" id="modal-title">Novo agendamento</span>
+      <button class="modal-close" onclick="closeModal('appt-modal')">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-group"><label>Cliente *</label>
+        <input id="f-client" type="text" placeholder="Nome do cliente" list="clients-datalist" />
+        <datalist id="clients-datalist"></datalist>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label>Data *</label><input id="f-date" type="date" /></div>
+        <div class="form-group"><label>Horário *</label><input id="f-time" type="time" value="09:00" /></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label>Duração (horas)</label><input id="f-duration" type="number" min="0.5" max="12" step="0.5" value="2" /></div>
+        <div class="form-group"><label>Valor (R$)</label><input id="f-value" type="number" min="0" step="50" value="600" /></div>
+      </div>
+      <div class="form-group"><label>Estilo</label>
+        <select id="f-style">
+          <option>Floral</option><option>Blackwork</option><option>Aquarela</option><option>Geométrico</option>
+          <option>Old School</option><option>Realismo</option><option>Oriental</option><option>Minimalista</option>
+          <option>Neo Traditional</option><option>Tribal</option><option>Outro</option>
+        </select>
+      </div>
+      <div class="form-group"><label>Área do corpo</label>
+        <select id="f-body">
+          <option>Braço</option><option>Antebraço</option><option>Perna</option><option>Costas</option>
+          <option>Peito</option><option>Ombro</option><option>Costela</option><option>Pescoço</option>
+          <option>Mão</option><option>Pé</option><option>Outro</option>
+        </select>
+      </div>
+      <div class="form-group"><label>Status</label>
+        <select id="f-status">
+          <option value="confirmed">Confirmado</option>
+          <option value="pending">Sinal pendente</option>
+          <option value="done">Concluído</option>
+          <option value="cancelled">Cancelado</option>
+        </select>
+      </div>
+      <div class="form-group"><label>Cor do bloco</label>
+        <div class="color-picker" id="color-picker">
+          <div class="color-opt selected" data-color="purple" style="background:#a78bfa" onclick="selectColor(this)"></div>
+          <div class="color-opt" data-color="teal" style="background:#2dd4bf" onclick="selectColor(this)"></div>
+          <div class="color-opt" data-color="coral" style="background:#fb7185" onclick="selectColor(this)"></div>
+          <div class="color-opt" data-color="amber" style="background:#fbbf24" onclick="selectColor(this)"></div>
+          <div class="color-opt" data-color="blue" style="background:#60a5fa" onclick="selectColor(this)"></div>
+          <div class="color-opt" data-color="accent" style="background:#c8ff57" onclick="selectColor(this)"></div>
+        </div>
+      </div>
+      <div class="form-group"><label>Número WhatsApp do cliente</label><input id="f-phone" type="text" placeholder="5511999990000 (com código do país)" /></div>
+      <div class="form-group"><label>Observações</label><textarea id="f-notes" placeholder="Referências, alergias, etc."></textarea></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-danger" id="btn-delete" onclick="deleteAppt()" style="display:none">Excluir</button>
+      <button class="btn-cancel" onclick="closeModal('appt-modal')">Cancelar</button>
+      <button class="btn-save" onclick="saveAppt()">Salvar</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="client-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title">Novo cliente</span>
+      <button class="modal-close" onclick="closeModal('client-modal')">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-group"><label>Nome *</label><input id="cl-name" type="text" placeholder="Nome completo" /></div>
+      <div class="form-row">
+        <div class="form-group"><label>WhatsApp</label><input id="cl-phone" type="text" placeholder="5511999990000" /></div>
+        <div class="form-group"><label>Instagram</label><input id="cl-insta" type="text" placeholder="@usuario" /></div>
+      </div>
+      <div class="form-group"><label>Alergias / Observações</label><textarea id="cl-notes" placeholder="Alergias, preferências..."></textarea></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-cancel" onclick="closeModal('client-modal')">Cancelar</button>
+      <button class="btn-save" onclick="saveClient()">Salvar</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="detail-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title" id="detail-title">Detalhes</span>
+      <button class="modal-close" onclick="closeModal('detail-modal')">×</button>
+    </div>
+    <div class="modal-body" id="detail-body"></div>
+    <div class="modal-footer">
+      <button class="btn-danger" id="btn-send-reminder" onclick="sendReminderManual()" style="background:var(--teal-dim);border-color:rgba(45,212,191,0.3);color:var(--teal)">📱 Enviar lembrete</button>
+      <button class="btn-cancel" onclick="closeModal('detail-modal')">Fechar</button>
+      <button class="btn-save" onclick="editFromDetail()">Editar</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ===== CONSTANTS =====
+const MONTHS=['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
+const MONTHS_SHORT=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
+const WDAYS=['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
+const HOURS=[8,9,10,11,12,13,14,15,16,17,18,19];
+
+// ===== STATE =====
+let supabase=null, demoMode=false;
+let appointments=[], clients=[], settings={};
+let today=new Date(), currentWeekStart=getMonday(today);
+let miniMonthDate=new Date(today.getFullYear(),today.getMonth(),1);
+let editingId=null, detailId=null;
+
+// ===== DEMO DATA =====
+const demoAppts=[
+  {id:'d1',client_name:'Mariana Silva',date:dateStr(addDays(today,0)),time:'09:00',duration:3,value:900,style:'Floral',body_area:'Braço',status:'confirmed',color:'purple',notes:'Bouquet de rosas brancas',reminder_sent:false},
+  {id:'d2',client_name:'Pedro Alves',date:dateStr(addDays(today,1)),time:'12:00',duration:4,value:1200,style:'Blackwork',body_area:'Costas',status:'pending',color:'coral',notes:'Sinal pendente',reminder_sent:false},
+  {id:'d3',client_name:'Carlos Mendes',date:dateStr(addDays(today,2)),time:'09:00',duration:2,value:600,style:'Geométrico',body_area:'Antebraço',status:'confirmed',color:'teal',notes:'',reminder_sent:true},
+  {id:'d4',client_name:'Ana Kowalski',date:dateStr(addDays(today,2)),time:'15:00',duration:3,value:900,style:'Aquarela',body_area:'Ombro',status:'confirmed',color:'purple',notes:'Pavão colorido',reminder_sent:false},
+  {id:'d5',client_name:'Lucia Ferreira',date:dateStr(addDays(today,-3)),time:'10:00',duration:2,value:600,style:'Old School',body_area:'Perna',status:'done',color:'amber',notes:'',reminder_sent:true},
+];
+const demoClients=[
+  {id:'c1',name:'Mariana Silva',phone:'5511987651234',instagram:'@mariana.tats',notes:'',color:'purple'},
+  {id:'c2',name:'Pedro Alves',phone:'5511912345678',instagram:'@pedroinks',notes:'',color:'coral'},
+  {id:'c3',name:'Carlos Mendes',phone:'5511998764321',instagram:'',notes:'',color:'teal'},
+  {id:'c4',name:'Ana Kowalski',phone:'5511934567890',instagram:'@anakowalski',notes:'Pele sensível',color:'purple'},
+  {id:'c5',name:'Lucia Ferreira',phone:'5511978901234',instagram:'@luferreira',notes:'',color:'amber'},
+];
+
+// ===== UTILS =====
+function getMonday(d){let dt=new Date(d),day=dt.getDay(),diff=day===0?-6:1-day;dt.setDate(dt.getDate()+diff);dt.setHours(0,0,0,0);return dt}
+function dateStr(d){return d instanceof Date?d.toISOString().slice(0,10):d}
+function addDays(d,n){let r=new Date(d);r.setDate(r.getDate()+n);return r}
+function fmtDate(str){if(!str)return'';let[y,m,d]=str.split('-');return`${d}/${m}/${y}`}
+function colorHex(c){return{purple:'#a78bfa',teal:'#2dd4bf',coral:'#fb7185',amber:'#fbbf24',blue:'#60a5fa',accent:'#c8ff57'}[c]||'#a78bfa'}
+function statusLabel(s){return{confirmed:'Confirmado',pending:'Sinal pendente',done:'Concluído',cancelled:'Cancelado'}[s]||s}
+function statusBadge(s){const cls={confirmed:'badge-confirmed',pending:'badge-pending',done:'badge-done',cancelled:'badge-cancelled'};return`<span class="status-badge ${cls[s]||''}">${statusLabel(s)}</span>`}
+function initials(name){return name.split(' ').slice(0,2).map(w=>w[0]).join('').toUpperCase()}
+function avatarStyle(color){const bg={purple:'rgba(167,139,250,0.2)',teal:'rgba(45,212,191,0.2)',coral:'rgba(251,113,133,0.2)',amber:'rgba(251,191,36,0.2)',blue:'rgba(96,165,250,0.2)',accent:'rgba(200,255,87,0.2)'};const fg={purple:'#a78bfa',teal:'#2dd4bf',coral:'#fb7185',amber:'#fbbf24',blue:'#60a5fa',accent:'#c8ff57'};return`background:${bg[color]||bg.purple};color:${fg[color]||fg.purple}`}
+function showToast(msg,type='success'){let t=document.getElementById('toast');t.textContent=(type==='success'?'✓ ':type==='error'?'✕ ':'📱 ')+msg;t.className=`toast show ${type}`;setTimeout(()=>t.classList.remove('show'),3000)}
+
+// ===== SUPABASE CONNECT =====
+async function connectSupabase(){
+  let url=document.getElementById('sb-url').value.trim();
+  let key=document.getElementById('sb-key').value.trim();
+  let err=document.getElementById('setup-error');
+  if(!url||!key){err.textContent='Preencha a URL e a anon key.';err.style.display='block';return}
+  try{
+    supabase=window.supabase.createClient(url,key);
+    let{error}=await supabase.from('settings').select('id').limit(1);
+    if(error)throw error;
+    localStorage.setItem('ink_sb_url',url);
+    localStorage.setItem('ink_sb_key',key);
+    document.getElementById('conn-info').textContent=`Conectado: ${url}`;
+    await initApp();
+  }catch(e){
+    err.textContent='Erro ao conectar: '+e.message+'. Verifique a URL e a key.';
+    err.style.display='block';
+  }
+}
+function disconnectSupabase(){
+  localStorage.removeItem('ink_sb_url');localStorage.removeItem('ink_sb_key');
+  location.reload();
+}
+function useDemoMode(){
+  demoMode=true;
+  appointments=[...demoAppts];
+  clients=[...demoClients];
+  settings={artist_name:'Rafael Borges',studio:'Ink Lab SP',phone:'5511999990000',hourly_rate:300,work_start:'09:00',work_end:'19:00',evolution_api_url:'',evolution_api_key:'',evolution_instance:''};
+  document.getElementById('conn-badge').className='conn-badge offline';
+  document.getElementById('conn-label').textContent='Modo demo (sem salvar)';
+  document.getElementById('conn-info').textContent='Modo demo — dados não são salvos.';
+  initApp(true);
+}
+
+async function initApp(skipLoad=false){
+  document.getElementById('setup-screen').style.display='none';
+  document.getElementById('app-shell').style.display='flex';
+  if(!skipLoad)await loadAll();
+  applySettings();
+  renderWeek();
+  checkReminders();
+}
+
+// ===== SUPABASE CRUD =====
+async function loadAll(){
+  setConnBadge('loading');
+  try{
+    let[{data:appts},{data:cls},{data:cfg}]=await Promise.all([
+      supabase.from('appointments').select('*').order('date').order('time'),
+      supabase.from('clients').select('*').order('name'),
+      supabase.from('settings').select('*').eq('id',1).single()
+    ]);
+    appointments=appts||[];
+    clients=cls||[];
+    settings=cfg||{};
+    setConnBadge('online');
+  }catch(e){setConnBadge('error');showToast('Erro ao carregar dados: '+e.message,'error')}
+}
+function setConnBadge(state){
+  let b=document.getElementById('conn-badge'),l=document.getElementById('conn-label');
+  if(state==='online'){b.className='conn-badge online';l.textContent='Supabase conectado'}
+  else if(state==='offline'){b.className='conn-badge offline';l.textContent='Sem conexão'}
+  else if(state==='loading'){b.className='conn-badge';b.style.color='var(--text2)';l.textContent='Sincronizando…'}
+  else{b.className='conn-badge offline';l.textContent='Erro de conexão'}
+}
+async function dbInsert(table,data){if(demoMode)return{...data,id:'d'+Date.now()};let{data:r,error}=await supabase.from(table).insert(data).select().single();if(error)throw error;return r}
+async function dbUpdate(table,id,data){if(demoMode)return;let{error}=await supabase.from(table).update(data).eq('id',id);if(error)throw error}
+async function dbDelete(table,id){if(demoMode)return;let{error}=await supabase.from(table).delete().eq('id',id);if(error)throw error}
+
+// ===== SETTINGS =====
+function applySettings(){
+  document.getElementById('artist-name-display').textContent=settings.artist_name||'Tatuador';
+  document.getElementById('studio-display').textContent=settings.studio||'';
+  document.getElementById('avatar-initials').textContent=initials(settings.artist_name||'TB');
+  document.getElementById('cfg-name').value=settings.artist_name||'';
+  document.getElementById('cfg-studio').value=settings.studio||'';
+  document.getElementById('cfg-phone').value=settings.phone||'';
+  document.getElementById('cfg-rate').value=settings.hourly_rate||300;
+  document.getElementById('cfg-start').value=settings.work_start||'09:00';
+  document.getElementById('cfg-end').value=settings.work_end||'19:00';
+  document.getElementById('cfg-evo-url').value=settings.evolution_api_url||'';
+  document.getElementById('cfg-evo-key').value=settings.evolution_api_key||'';
+  document.getElementById('cfg-evo-instance').value=settings.evolution_instance||'';
+}
+async function saveSettings(){
+  let data={
+    artist_name:document.getElementById('cfg-name').value.trim(),
+    studio:document.getElementById('cfg-studio').value.trim(),
+    phone:document.getElementById('cfg-phone').value.trim(),
+    hourly_rate:parseFloat(document.getElementById('cfg-rate').value)||300,
+    work_start:document.getElementById('cfg-start').value,
+    work_end:document.getElementById('cfg-end').value,
+    evolution_api_url:document.getElementById('cfg-evo-url').value.trim(),
+    evolution_api_key:document.getElementById('cfg-evo-key').value.trim(),
+    evolution_instance:document.getElementById('cfg-evo-instance').value.trim()
+  };
+  try{
+    if(!demoMode)await supabase.from('settings').upsert({id:1,...data});
+    settings={...settings,...data};
+    applySettings();
+    showToast('Configurações salvas!');
+  }catch(e){showToast('Erro ao salvar: '+e.message,'error')}
+}
+
+// ===== VIEWS =====
+function switchView(view,el){
+  document.querySelectorAll('.view-panel').forEach(v=>v.style.display='none');
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+  document.getElementById('view-'+view).style.display='flex';
+  el.classList.add('active');
+  if(view==='agenda')renderWeek();
+  if(view==='clients')renderClients();
+  if(view==='history')renderHistory();
+  if(view==='finance')renderFinance();
+}
+
+// ===== WEEK =====
+function renderWeek(){
+  let days=[];
+  for(let i=0;i<5;i++){let d=new Date(currentWeekStart);d.setDate(d.getDate()+i);days.push(d)}
+  let a=days[0],b=days[4];
+  document.getElementById('week-label').textContent=`Semana de ${a.getDate()}–${b.getDate()} ${MONTHS_SHORT[b.getMonth()]}`;
+  let hdr=document.getElementById('week-header');
+  hdr.innerHTML='<div></div>'+days.map(d=>{
+    let isToday=dateStr(d)===dateStr(today);
+    return`<div class="wh-day"><div class="wh-day-name">${WDAYS[d.getDay()]}</div><div class="wh-day-num ${isToday?'today':''}">${d.getDate()}</div></div>`;
+  }).join('');
+  let weekAppts=appointments.filter(a=>{let d=dateStr(new Date(a.date+'T00:00'));return days.some(day=>dateStr(day)===d)});
+  let active=weekAppts.filter(a=>a.status!=='cancelled');
+  let totalH=active.reduce((s,a)=>s+(parseFloat(a.duration)||0),0);
+  let totalR=active.reduce((s,a)=>s+(parseFloat(a.value)||0),0);
+  let pend=weekAppts.filter(a=>a.status==='pending').length;
+  document.getElementById('stat-sessions').textContent=active.length;
+  document.getElementById('stat-hours').textContent=totalH+'h';
+  document.getElementById('stat-revenue').textContent='R$'+totalR.toLocaleString('pt-BR');
+  document.getElementById('stat-pending').textContent=pend;
+  document.getElementById('week-sub').textContent=active.length+' agendamento(s) esta semana';
+  let rows=document.getElementById('time-rows');rows.innerHTML='';
+  HOURS.forEach(h=>{
+    let row=document.createElement('div');row.className='time-row';
+    row.innerHTML=`<div class="time-slot"><span>${String(h).padStart(2,'0')}:00</span></div>`;
+    days.forEach(d=>{
+      let cell=document.createElement('div');cell.className='time-cell';
+      cell.onclick=()=>openNewModal(dateStr(d),String(h).padStart(2,'0')+':00');
+      weekAppts.filter(ap=>{let ah=parseInt((ap.time||'0').split(':')[0]);return dateStr(new Date(ap.date+'T00:00'))===dateStr(d)&&ah===h}).forEach(ap=>{
+        let div=document.createElement('div');div.className=`appt ${ap.color}${ap.reminder_sent?' reminder-sent':''}`;
+        div.innerHTML=`<div class="appt-name">${ap.client_name}</div><div class="appt-detail">${ap.style}·${ap.duration}h</div>`;
+        div.onclick=e=>{e.stopPropagation();openDetail(ap.id)};cell.appendChild(div);
+      });
+      row.appendChild(cell);
+    });
+    rows.appendChild(row);
+  });
+  renderNextList();renderMiniCal();
+}
+function renderNextList(){
+  let now=new Date();
+  let upcoming=appointments.filter(a=>a.status!=='done'&&a.status!=='cancelled')
+    .filter(a=>new Date(a.date+'T'+a.time)>=now)
+    .sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time)).slice(0,4);
+  let nl=document.getElementById('next-list');
+  nl.innerHTML=upcoming.length?upcoming.map(ap=>`<div class="next-card" onclick="openDetail('${ap.id}')"><div class="next-dot" style="background:${colorHex(ap.color)}"></div><div class="next-card-info"><p>${ap.client_name}</p><span>${fmtDate(ap.date)} ${ap.time}·${ap.style}</span>${statusBadge(ap.status)}</div></div>`).join(''):'<div style="color:var(--text3);font-size:12px">Sem agendamentos futuros</div>';
+}
+function renderMiniCal(){
+  let y=miniMonthDate.getFullYear(),m=miniMonthDate.getMonth();
+  document.getElementById('mc-month-title').textContent=MONTHS[m]+' '+y;
+  let grid=document.getElementById('mc-grid');
+  grid.innerHTML=['D','S','T','Q','Q','S','S'].map(d=>`<div class="mc-wday">${d}</div>`).join('');
+  let first=new Date(y,m,1).getDay(),dim=new Date(y,m+1,0).getDate(),prev=new Date(y,m,0).getDate();
+  for(let i=0;i<first;i++)grid.innerHTML+=`<div class="mc-day other">${prev-first+1+i}</div>`;
+  let apptDays=new Set(appointments.filter(a=>a.status!=='cancelled').map(a=>{let d=new Date(a.date+'T00:00');return(d.getFullYear()===y&&d.getMonth()===m)?d.getDate():null}).filter(Boolean));
+  for(let d=1;d<=dim;d++){let isToday=d===today.getDate()&&m===today.getMonth()&&y===today.getFullYear();let has=apptDays.has(d)&&!isToday;grid.innerHTML+=`<div class="mc-day ${isToday?'today-mc':''} ${has?'has':''}">${d}</div>`}
+  let rem=42-first-dim;for(let i=1;i<=rem;i++)grid.innerHTML+=`<div class="mc-day other">${i}</div>`;
+}
+function changeMiniMonth(dir){miniMonthDate.setMonth(miniMonthDate.getMonth()+dir);renderMiniCal()}
+function changeWeek(dir){if(dir===0)currentWeekStart=getMonday(today);else currentWeekStart.setDate(currentWeekStart.getDate()+(dir*7));renderWeek()}
+
+// ===== MODAL =====
+function openNewModal(date,time){
+  editingId=null;
+  document.getElementById('modal-title').textContent='Novo agendamento';
+  document.getElementById('btn-delete').style.display='none';
+  document.getElementById('f-client').value='';
+  document.getElementById('f-date').value=date||dateStr(today);
+  document.getElementById('f-time').value=time||'09:00';
+  document.getElementById('f-duration').value=2;
+  document.getElementById('f-value').value=600;
+  document.getElementById('f-style').value='Floral';
+  document.getElementById('f-body').value='Braço';
+  document.getElementById('f-status').value='confirmed';
+  document.getElementById('f-notes').value='';
+  document.getElementById('f-phone').value='';
+  selectColorByName('purple');
+  updateClientDatalist();
+  openModal('appt-modal');
+}
+function openEditModal(id){
+  let ap=appointments.find(a=>a.id===id);if(!ap)return;
+  editingId=id;
+  document.getElementById('modal-title').textContent='Editar agendamento';
+  document.getElementById('btn-delete').style.display='block';
+  document.getElementById('f-client').value=ap.client_name;
+  document.getElementById('f-date').value=ap.date;
+  document.getElementById('f-time').value=ap.time;
+  document.getElementById('f-duration').value=ap.duration;
+  document.getElementById('f-value').value=ap.value;
+  document.getElementById('f-style').value=ap.style;
+  document.getElementById('f-body').value=ap.body_area;
+  document.getElementById('f-status').value=ap.status;
+  document.getElementById('f-notes').value=ap.notes||'';
+  document.getElementById('f-phone').value=ap.client_phone||'';
+  selectColorByName(ap.color);
+  updateClientDatalist();
+  closeModal('detail-modal');
+  openModal('appt-modal');
+}
+async function saveAppt(){
+  let client=document.getElementById('f-client').value.trim();
+  let date=document.getElementById('f-date').value;
+  if(!client||!date){showToast('Preencha o cliente e a data.','error');return}
+  let color=document.querySelector('.color-opt.selected')?.dataset.color||'purple';
+  let data={client_name:client,date,time:document.getElementById('f-time').value,duration:parseFloat(document.getElementById('f-duration').value)||2,value:parseFloat(document.getElementById('f-value').value)||0,style:document.getElementById('f-style').value,body_area:document.getElementById('f-body').value,status:document.getElementById('f-status').value,color,notes:document.getElementById('f-notes').value.trim(),client_phone:document.getElementById('f-phone').value.trim(),reminder_sent:false};
+  try{
+    if(editingId){
+      await dbUpdate('appointments',editingId,data);
+      let idx=appointments.findIndex(a=>a.id===editingId);
+      appointments[idx]={...appointments[idx],...data};
+      showToast('Agendamento atualizado!');
+    }else{
+      let saved=await dbInsert('appointments',data);
+      appointments.push(saved||{...data,id:'local'+Date.now()});
+      if(!clients.find(c=>c.name.toLowerCase()===client.toLowerCase())){
+        let cl=await dbInsert('clients',{name:client,phone:data.client_phone||'',instagram:'',notes:'',color});
+        clients.push(cl||{id:'cl'+Date.now(),name:client,phone:'',color});
+      }
+      showToast('Agendamento criado!');
+    }
+    closeModal('appt-modal');renderWeek();
+  }catch(e){showToast('Erro ao salvar: '+e.message,'error')}
+}
+async function deleteAppt(){
+  if(!confirm('Excluir este agendamento?'))return;
+  try{
+    await dbDelete('appointments',editingId);
+    appointments=appointments.filter(a=>a.id!==editingId);
+    closeModal('appt-modal');renderWeek();showToast('Agendamento excluído.');
+  }catch(e){showToast('Erro: '+e.message,'error')}
+}
+function selectColor(el){document.querySelectorAll('.color-opt').forEach(o=>o.classList.remove('selected'));el.classList.add('selected')}
+function selectColorByName(n){document.querySelectorAll('.color-opt').forEach(o=>o.classList.toggle('selected',o.dataset.color===n))}
+function updateClientDatalist(){document.getElementById('clients-datalist').innerHTML=clients.map(c=>`<option value="${c.name}">`).join('')}
+function openModal(id){document.getElementById(id).classList.add('open')}
+function closeModal(id){document.getElementById(id).classList.remove('open')}
+document.querySelectorAll('.modal-overlay').forEach(m=>m.addEventListener('click',e=>{if(e.target===m)m.classList.remove('open')}));
+
+// ===== DETAIL =====
+function openDetail(id){
+  let ap=appointments.find(a=>a.id===id);if(!ap)return;
+  detailId=id;
+  document.getElementById('detail-title').textContent=ap.client_name;
+  document.getElementById('detail-body').innerHTML=`
+    <div class="detail-color-bar" style="background:${colorHex(ap.color)};margin:-20px -24px 16px"></div>
+    <div class="detail-section">
+      <div class="detail-row"><span class="detail-key">Data & hora</span><span class="detail-val">${fmtDate(ap.date)} às ${ap.time}</span></div>
+      <div class="detail-row"><span class="detail-key">Duração</span><span class="detail-val">${ap.duration}h</span></div>
+      <div class="detail-row"><span class="detail-key">Estilo</span><span class="detail-val">${ap.style}</span></div>
+      <div class="detail-row"><span class="detail-key">Área</span><span class="detail-val">${ap.body_area}</span></div>
+      <div class="detail-row"><span class="detail-key">Valor</span><span class="detail-val">R$ ${parseFloat(ap.value).toLocaleString('pt-BR')}</span></div>
+      <div class="detail-row"><span class="detail-key">Status</span><span class="detail-val">${statusBadge(ap.status)}</span></div>
+      ${ap.client_phone?`<div class="detail-row"><span class="detail-key">WhatsApp</span><span class="detail-val">${ap.client_phone}</span></div>`:''}
+      ${ap.reminder_sent?`<div class="detail-row"><span class="detail-key">Lembrete</span><span class="detail-val" style="color:var(--teal)">📱 Enviado</span></div>`:''}
+      ${ap.notes?`<div class="detail-row"><span class="detail-key">Obs.</span><span class="detail-val">${ap.notes}</span></div>`:''}
+    </div>`;
+  openModal('detail-modal');
+}
+function editFromDetail(){openEditModal(detailId)}
+
+// ===== CLIENTS =====
+function renderClients(filter=''){
+  let list=clients.filter(c=>!filter||c.name.toLowerCase().includes(filter.toLowerCase()));
+  document.getElementById('clients-count').textContent=clients.length+' cliente(s) cadastrado(s)';
+  let grid=document.getElementById('clients-grid');
+  grid.innerHTML=list.map(c=>{
+    let apptCount=appointments.filter(a=>a.client_name.toLowerCase()===c.name.toLowerCase()).length;
+    let styles=[...new Set(appointments.filter(a=>a.client_name.toLowerCase()===c.name.toLowerCase()).map(a=>a.style))].slice(0,3);
+    return`<div class="client-card"><div class="client-card-avatar" style="${avatarStyle(c.color)}">${initials(c.name)}</div><div class="client-card-name">${c.name}</div><div class="client-card-info">${c.phone?'📱 '+c.phone:'Sem telefone'}${c.instagram?' · '+c.instagram:''}</div><div class="client-card-info" style="margin-top:4px">${apptCount} sessão(ões)</div>${styles.length?`<div class="client-card-tags">${styles.map(s=>`<span class="tag">${s}</span>`).join('')}</div>`:''}</div>`;
+  }).join('')||'<div style="color:var(--text3);font-size:13px">Nenhum cliente encontrado.</div>';
+}
+function filterClients(v){renderClients(v)}
+function openClientModal(){
+  ['cl-name','cl-phone','cl-insta','cl-notes'].forEach(id=>document.getElementById(id).value='');
+  openModal('client-modal');
+}
+async function saveClient(){
+  let name=document.getElementById('cl-name').value.trim();
+  if(!name){showToast('Informe o nome.','error');return}
+  try{
+    let data={name,phone:document.getElementById('cl-phone').value.trim(),instagram:document.getElementById('cl-insta').value.trim(),notes:document.getElementById('cl-notes').value.trim(),color:'purple'};
+    let saved=await dbInsert('clients',data);
+    clients.push(saved||{...data,id:'cl'+Date.now()});
+    closeModal('client-modal');renderClients();showToast('Cliente cadastrado!');
+  }catch(e){showToast('Erro: '+e.message,'error')}
+}
+
+// ===== HISTORY =====
+function renderHistory(){
+  let done=appointments.filter(a=>a.status==='done').sort((a,b)=>b.date.localeCompare(a.date));
+  document.getElementById('history-list').innerHTML=done.map(ap=>`<div class="history-item" onclick="openDetail('${ap.id}')"><div class="history-color" style="background:${colorHex(ap.color)}"></div><div class="history-info"><p>${ap.client_name}</p><span>${fmtDate(ap.date)}·${ap.style}·${ap.body_area}·${ap.duration}h</span></div><div class="history-val">R$ ${parseFloat(ap.value).toLocaleString('pt-BR')}</div></div>`).join('')||'<div style="color:var(--text3);font-size:13px">Nenhuma sessão concluída ainda.</div>';
+}
+
+// ===== FINANCE =====
+function renderFinance(){
+  let all=appointments.filter(a=>a.status!=='cancelled');
+  let done=appointments.filter(a=>a.status==='done');
+  let totalR=all.reduce((s,a)=>s+(parseFloat(a.value)||0),0);
+  let receivedR=done.reduce((s,a)=>s+(parseFloat(a.value)||0),0);
+  let pendingR=all.filter(a=>a.status==='pending').reduce((s,a)=>s+(parseFloat(a.value)||0),0);
+  document.getElementById('finance-stats').innerHTML=`
+    <div class="fin-stat"><div class="fin-stat-label">Total previsto</div><div class="fin-stat-value">R$ ${totalR.toLocaleString('pt-BR')}</div></div>
+    <div class="fin-stat"><div class="fin-stat-label">Recebido</div><div class="fin-stat-value g">R$ ${receivedR.toLocaleString('pt-BR')}</div></div>
+    <div class="fin-stat"><div class="fin-stat-label">Sinal pendente</div><div class="fin-stat-value" style="color:var(--amber)">R$ ${pendingR.toLocaleString('pt-BR')}</div></div>
+    <div class="fin-stat"><div class="fin-stat-label">Total sessões</div><div class="fin-stat-value">${all.length}</div></div>`;
+  document.getElementById('finance-rows').innerHTML=[...appointments].sort((a,b)=>b.date.localeCompare(a.date)).map(ap=>`<div class="fin-row"><div><div class="fin-row-name">${ap.client_name}</div><div class="fin-row-sub">${ap.body_area}</div></div><div><div class="fin-row-sub">${ap.style}</div></div><div><div class="fin-row-sub">${fmtDate(ap.date)}</div></div><div><div class="fin-row-val ${ap.status==='done'?'paid':ap.status==='pending'?'pending-c':''}">R$ ${parseFloat(ap.value).toLocaleString('pt-BR')}</div></div><div>${statusBadge(ap.status)}</div></div>`).join('');
+}
+
+// ===== WHATSAPP / EVOLUTION API =====
+async function sendWhatsApp(phone, message){
+  let url=settings.evolution_api_url?.trim();
+  let key=settings.evolution_api_key?.trim();
+  let instance=settings.evolution_instance?.trim();
+  if(!url||!key||!instance)throw new Error('Configure a Evolution API nas Configurações.');
+  let res=await fetch(`${url}/message/sendText/${instance}`,{
+    method:'POST',
+    headers:{'apikey':key,'Content-Type':'application/json'},
+    body:JSON.stringify({number:phone,textMessage:{text:message}})
+  });
+  if(!res.ok){let e=await res.text();throw new Error(e)}
+  return await res.json();
+}
+
+function buildReminderMessage(ap){
+  let name=settings.artist_name||'Tatuador';
+  let studio=settings.studio?` (${settings.studio})`:'';
+  return `Olá, *${ap.client_name}*! 👋\n\nLembrando que você tem uma sessão de tatuagem *amanhã*:\n\n📅 *Data:* ${fmtDate(ap.date)}\n⏰ *Horário:* ${ap.time}\n🎨 *Estilo:* ${ap.style}\n📍 *Local:* ${name}${studio}\n\nQualquer dúvida, me chama aqui!\n— ${name}`;
+}
+
+async function checkReminders(){
+  if(!settings.evolution_api_url)return;
+  let tomorrow=dateStr(addDays(today,1));
+  let toRemind=appointments.filter(a=>a.date===tomorrow&&!a.reminder_sent&&a.status!=='cancelled'&&a.client_phone);
+  for(let ap of toRemind){
+    try{
+      await sendWhatsApp(ap.client_phone,buildReminderMessage(ap));
+      await dbUpdate('appointments',ap.id,{reminder_sent:true});
+      let idx=appointments.findIndex(a=>a.id===ap.id);
+      if(idx>=0)appointments[idx].reminder_sent=true;
+      showToast(`Lembrete enviado para ${ap.client_name}`,'whatsapp');
+    }catch(e){console.error('Lembrete falhou:',e)}
+  }
+}
+
+async function sendReminderManual(){
+  let ap=appointments.find(a=>a.id===detailId);
+  if(!ap){showToast('Agendamento não encontrado.','error');return}
+  if(!ap.client_phone){showToast('Edite o agendamento e adicione o WhatsApp do cliente.','error');return}
+  try{
+    await sendWhatsApp(ap.client_phone,buildReminderMessage(ap));
+    await dbUpdate('appointments',ap.id,{reminder_sent:true});
+    let idx=appointments.findIndex(a=>a.id===detailId);
+    if(idx>=0)appointments[idx].reminder_sent=true;
+    showToast('📱 Lembrete enviado com sucesso!');
+    closeModal('detail-modal');renderWeek();
+  }catch(e){showToast('Erro ao enviar: '+e.message,'error')}
+}
+
+async function testWhatsApp(){
+  let num=document.getElementById('cfg-test-number').value.trim();
+  if(!num){showToast('Informe um número para testar.','error');return}
+  // salva config temporariamente
+  settings.evolution_api_url=document.getElementById('cfg-evo-url').value.trim();
+  settings.evolution_api_key=document.getElementById('cfg-evo-key').value.trim();
+  settings.evolution_instance=document.getElementById('cfg-evo-instance').value.trim();
+  try{
+    await sendWhatsApp(num,'✅ *Ink Agenda* conectado com sucesso!\n\nSeu sistema de lembretes WhatsApp está funcionando.');
+    showToast('📱 Mensagem de teste enviada!');
+  }catch(e){showToast('Erro: '+e.message,'error')}
+}
+
+// ===== INIT =====
+(function(){
+  let url=localStorage.getItem('ink_sb_url'),key=localStorage.getItem('ink_sb_key');
+  if(url&&key){
+    document.getElementById('sb-url').value=url;
+    document.getElementById('sb-key').value=key;
+    supabase=window.supabase.createClient(url,key);
+    initApp().catch(()=>{localStorage.clear();location.reload()});
+  }
+})();
+</script>
+</body>
+</html>
